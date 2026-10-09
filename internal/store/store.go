@@ -36,7 +36,7 @@ func (s *Store) Set(key, val string) {
 func (s *Store) Del(key string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	
+
 	if _, ok := s.data[key]; ok {
 		delete(s.data, key)
 		return true

@@ -1,25 +1,28 @@
 package server
 
 import (
-	"bufio"
+	"burrow/internal/resp"
 	"burrow/internal/store"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"strings"
 	"sync"
 )
 
+// "bufio"
+
 // serves the store to TCP clients, one goroutine per connection.
 type Server struct {
 	store *store.Store
-	mu sync.Mutex		// gaurd ln
-	ln net.Listener    	// used so Close can stop the accept loop
+	mu    sync.Mutex   // gaurd ln
+	ln    net.Listener // used so Close can stop the accept loop
 }
 
 // returns a Server backed by s.
-func New (s *store.Store) *Server {
+func New(s *store.Store) *Server {
 	return &Server{store: s}
 }
 
@@ -29,20 +32,20 @@ func (srv *Server) ListenAndServe(addr string) error {
 	if err != nil {
 		return fmt.Errorf("listen %s: %w", addr, err)
 	}
-	
+
 	srv.mu.Lock()
 	srv.ln = ln
 	srv.mu.Unlock()
 
 	for {
-		conn, err := ln.Accept()		// conn is just an fd, defer close to handler
+		conn, err := ln.Accept() // conn is just an fd, defer close to handler
 		if err != nil {
-			
-			// 
+
+			//
 			if errors.Is(err, net.ErrClosed) {
 				return nil
 			}
-			
+
 			log.Printf("accept %v", err)
 			continue
 		}
@@ -56,7 +59,7 @@ func (srv *Server) ListenAndServe(addr string) error {
 func (srv *Server) Close() error {
 	srv.mu.Lock()
 	defer srv.mu.Unlock()
-	
+
 	if srv.ln == nil {
 		return nil
 	}
@@ -68,24 +71,28 @@ func (srv *Server) handle(conn net.Conn) {
 	// https://gobyexample.com/tcp-server
 	defer conn.Close()
 
-	// parse request
-	scanner := bufio.NewScanner(conn)
-	for scanner.Scan() {
-		parts := strings.Fields(scanner.Text())
-		if len(parts) == 0 {
-			continue
+	// parse request	
+	rd := resp.NewReader(conn)
+	for {
+		parts, err := rd.ReadCommand()
+		if err != nil {
+			if !errors.Is(err, io.EOF) {
+				log.Printf("read %s: %v", conn.RemoteAddr(), err)
+			}
+			return
 		}
-		fmt.Fprintln(conn, srv.dispatch(parts))
-	}
-	if err := scanner.Err(); err != nil {
-		log.Printf("read %s: %v", conn.RemoteAddr(), err)
+		
+		fmt.Println(parts)
+		// dispatch + write reply
+		response := srv.dispatch(parts)
+		fmt.Println(response)
 	}
 }
 
 // parse input and dispatch
 func (srv *Server) dispatch(parts []string) string {
 	switch strings.ToUpper(parts[0]) {
-		case "GET":
+	case "GET":
 		if len(parts) != 2 {
 			return "ERR usage: GET key"
 		}

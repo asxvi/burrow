@@ -9,7 +9,7 @@ import (
 func TestConcurrentAccess(t *testing.T) {
 	s := New()
 	var wg sync.WaitGroup
-	
+
 	for i := range 100 {
 		wg.Go(func() {
 			k := strconv.Itoa(i)
