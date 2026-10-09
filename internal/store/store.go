@@ -32,14 +32,17 @@ func (s *Store) Set(key, val string) {
 	s.data[key] = val
 }
 
-// removes key and reports whether it existed.
-func (s *Store) Del(key string) bool {
+// removes keys and returns how many existed
+func (s *Store) Del(keys ...string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	if _, ok := s.data[key]; ok {
-		delete(s.data, key)
-		return true
+	
+	n := 0
+	for _, key := range keys {
+		if _, ok := s.data[key]; ok {
+			delete(s.data, key)
+			n++
+		}
 	}
-	return false
+	return n
 }

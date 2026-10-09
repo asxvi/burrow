@@ -71,9 +71,11 @@ func (srv *Server) handle(conn net.Conn) {
 	// https://gobyexample.com/tcp-server
 	defer conn.Close()
 
-	// parse request	
 	rd := resp.NewReader(conn)
+	wd := resp.NewWriter(conn)
+	
 	for {
+	// parse RESP request	
 		parts, err := rd.ReadCommand()
 		if err != nil {
 			if !errors.Is(err, io.EOF) {
@@ -82,40 +84,41 @@ func (srv *Server) handle(conn net.Conn) {
 			return
 		}
 		
-		fmt.Println(parts)
-		// dispatch + write reply
-		response := srv.dispatch(parts)
-		fmt.Println(response)
+		// get, build and send RESP response
+		reply := srv.dispatch(parts)
+		if err := wd.WriteReply(reply); err != nil {
+			return
+		}
+		wd.Flush()		// send actual response
 	}
 }
 
 // parse input and dispatch
-func (srv *Server) dispatch(parts []string) string {
+func (srv *Server) dispatch(parts []string) resp.Reply {
 	switch strings.ToUpper(parts[0]) {
 	case "GET":
 		if len(parts) != 2 {
-			return "ERR usage: GET key"
+			return resp.Reply{Kind: resp.Error, Str: "ERR wrong number of arguments for GET. Usage: `GET key`"}
 		}
 		val, ok := srv.store.Get(parts[1])
 		if !ok {
-			return "(nil)"
+			return resp.Reply{Kind: resp.Null}
 		}
-		return val
+		return resp.Reply{Kind: resp.Bulk, Str: val}
 	case "SET":
 		if len(parts) != 3 {
-			return "ERR usage: SET key value"
+			return resp.Reply{Kind: resp.Error, Str: "ERR wrong number of arguments for SET. Usage: `SET key val`"}
 		}
 		srv.store.Set(parts[1], parts[2])
-		return "OK"
+		return resp.Reply{Kind: resp.Simple, Str: "OK"}
 	case "DEL":
-		if len(parts) != 2 {
-			return "ERR usage: DEL key"
+		if len(parts) < 2 {
+			return resp.Reply{Kind: resp.Error, Str: "ERR wrong number of arguments for DEL. Usage: `DEL key (<key2...keyN>)`"}
 		}
-		if srv.store.Del(parts[1]) {
-			return "1"
-		}
-		return "0"
+		n := srv.store.Del(parts[1:]...)
+		return resp.Reply{Kind: resp.Integer, Int: n}		// NULL if no key existed.
 	default:
-		return fmt.Sprintf("ERR unknown command %q", parts[0])
+		// return fmt.Sprintf("ERR unknown command %q", parts[0])
+		return resp.Reply{Kind: resp.Error, Str: fmt.Sprintf("ERR unknown command %q", parts[0])}
 	}
 }
