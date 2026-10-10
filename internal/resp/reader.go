@@ -8,31 +8,34 @@ import (
 	"strings"
 )
 
-const maxLen = 512 * 1024 * 1024
+const (
+	maxBulkLen = 512 * 1024 * 1024 // bytes in one bulk string (Redis's proto-max-bulk-len)
+	maxArgs    = 1024 * 1024       // elements in one command array
+)
 
 type Reader struct {
 	br *bufio.Reader
 }
 
-func NewReader(r io.Reader) (*Reader) {
-	return &Reader{br : bufio.NewReader(r)}
+func NewReader(r io.Reader) *Reader {
+	return &Reader{br: bufio.NewReader(r)}
 }
 
 // parse RESP request. only support arrays of bulk strings for now
 func (r *Reader) ReadCommand() ([]string, error) {
 	// parse array header
-	n, err := r.readHeader('*')
+	n, err := r.readHeader('*', maxArgs)
 	if err != nil {
 		return nil, err
 	}
-	
-	parts := make([]string, 0, n)
-	
+
+	parts := make([]string, 0, min(n, 16)) // don't trust n for preallocation incase n is huge. append grows it
+
 	// read prefix, verfiy, read data for each of the n bulk strings ("$<length>\r\n<data>\r\n")
 	for i := 0; i < n; i++ {
-		size, err := r.readHeader('$')
+		size, err := r.readHeader('$', maxBulkLen)
 		if err != nil {
-			return nil, fmt.Errorf("error parsing bulk string <length> %d:%w", size, err)
+			return nil, fmt.Errorf("bulk string %d: %w", i, err)
 		}
 		buf := make([]byte, size+2) // data + "\r\n"
 		if _, err := io.ReadFull(r.br, buf); err != nil {
@@ -46,8 +49,8 @@ func (r *Reader) ReadCommand() ([]string, error) {
 	return parts, nil
 }
 
-// reads "<prefix><int>\r\n" and returns the int.
-func (r *Reader) readHeader(prefix byte) (int, error) {
+// reads "<prefix><int>\r\n" and returns the int, rejecting values outside 0..limit.
+func (r *Reader) readHeader(prefix byte, limit int) (int, error) {
 	line, err := r.br.ReadString('\n')
 	if err != nil {
 		return 0, err
@@ -60,7 +63,7 @@ func (r *Reader) readHeader(prefix byte) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("bad length %q: %w", line, err)
 	}
-	if n < 0 || n > maxLen {
+	if n < 0 || n > limit {
 		return 0, fmt.Errorf("length %d out of range", n)
 	}
 	return n, nil

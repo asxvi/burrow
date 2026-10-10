@@ -10,9 +10,8 @@ type Writer struct {
 	bw *bufio.Writer
 }
 
-
 /*
-response cases: 
+response cases:
 SET = +OK\r\n
 GET = $<length>\r\<data>\r\n
 GET(missing key) = $-1\r\n
@@ -23,22 +22,22 @@ ERR = -ERR unknown command '<uknown-comand>'\r\n
 type Kind int
 
 const (
-	Simple Kind = iota // +OK
-	Error              // -ERR
-	Integer            // :1
-	Bulk               // $5 hello
-	Null               // $-1
+	Simple  Kind = iota // +OK
+	Error               // -ERR
+	Integer             // :1
+	Bulk                // $5 hello
+	Null                // $-1
 )
 
 // our RESP response
 type Reply struct {
 	Kind Kind
-	Str string		// used by Simple, Bulk, Error
-	Int int			// used by Integer
+	Str  string // used by Simple, Bulk, Error
+	Int  int    // used by Integer
 }
 
-func NewWriter(w io.Writer) (*Writer) {
-	return &Writer{bw : bufio.NewWriter(w)}
+func NewWriter(w io.Writer) *Writer {
+	return &Writer{bw: bufio.NewWriter(w)}
 }
 
 // encodes r as RESP into the buffer. call Flush to send.

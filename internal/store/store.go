@@ -36,7 +36,7 @@ func (s *Store) Set(key, val string) {
 func (s *Store) Del(keys ...string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	
+
 	n := 0
 	for _, key := range keys {
 		if _, ok := s.data[key]; ok {

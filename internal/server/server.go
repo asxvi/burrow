@@ -12,8 +12,6 @@ import (
 	"sync"
 )
 
-// "bufio"
-
 // serves the store to TCP clients, one goroutine per connection.
 type Server struct {
 	store *store.Store
@@ -40,8 +38,6 @@ func (srv *Server) ListenAndServe(addr string) error {
 	for {
 		conn, err := ln.Accept() // conn is just an fd, defer close to handler
 		if err != nil {
-
-			//
 			if errors.Is(err, net.ErrClosed) {
 				return nil
 			}
@@ -73,23 +69,30 @@ func (srv *Server) handle(conn net.Conn) {
 
 	rd := resp.NewReader(conn)
 	wd := resp.NewWriter(conn)
-	
+
 	for {
-	// parse RESP request	
+		// parse RESP request
 		parts, err := rd.ReadCommand()
 		if err != nil {
 			if !errors.Is(err, io.EOF) {
 				log.Printf("read %s: %v", conn.RemoteAddr(), err)
+				wd.WriteReply(resp.Reply{Kind: resp.Error, Str: "ERR Protocol error: " + clean(err.Error())})
+				wd.Flush()
 			}
 			return
 		}
-		
+		if len(parts) == 0 {
+			continue // ignore empty commands
+		}
 		// get, build and send RESP response
 		reply := srv.dispatch(parts)
 		if err := wd.WriteReply(reply); err != nil {
 			return
 		}
-		wd.Flush()		// send actual response
+		// send actual response
+		if err := wd.Flush(); err != nil {
+			return
+		}
 	}
 }
 
@@ -98,7 +101,7 @@ func (srv *Server) dispatch(parts []string) resp.Reply {
 	switch strings.ToUpper(parts[0]) {
 	case "GET":
 		if len(parts) != 2 {
-			return resp.Reply{Kind: resp.Error, Str: "ERR wrong number of arguments for GET. Usage: `GET key`"}
+			return resp.Reply{Kind: resp.Error, Str: "ERR wrong number of arguments for 'get' command"}
 		}
 		val, ok := srv.store.Get(parts[1])
 		if !ok {
@@ -107,18 +110,47 @@ func (srv *Server) dispatch(parts []string) resp.Reply {
 		return resp.Reply{Kind: resp.Bulk, Str: val}
 	case "SET":
 		if len(parts) != 3 {
-			return resp.Reply{Kind: resp.Error, Str: "ERR wrong number of arguments for SET. Usage: `SET key val`"}
+			return resp.Reply{Kind: resp.Error, Str: "ERR wrong number of arguments for 'set' command"}
 		}
 		srv.store.Set(parts[1], parts[2])
 		return resp.Reply{Kind: resp.Simple, Str: "OK"}
 	case "DEL":
 		if len(parts) < 2 {
-			return resp.Reply{Kind: resp.Error, Str: "ERR wrong number of arguments for DEL. Usage: `DEL key (<key2...keyN>)`"}
+			return resp.Reply{Kind: resp.Error, Str: "ERR wrong number of arguments for 'del' command"}
 		}
 		n := srv.store.Del(parts[1:]...)
-		return resp.Reply{Kind: resp.Integer, Int: n}		// NULL if no key existed.
+		return resp.Reply{Kind: resp.Integer, Int: n} // 0 if no key existed
+	case "PING":
+		if len(parts) > 2 {
+			return resp.Reply{Kind: resp.Error, Str: "ERR wrong number of arguments for 'ping' command"}
+		}
+		if len(parts) == 2 {
+			return resp.Reply{Kind: resp.Bulk, Str: parts[1]} // PING hello → "hello"
+		}
+		return resp.Reply{Kind: resp.Simple, Str: "PONG"}
 	default:
-		// return fmt.Sprintf("ERR unknown command %q", parts[0])
-		return resp.Reply{Kind: resp.Error, Str: fmt.Sprintf("ERR unknown command %q", parts[0])}
+		return resp.Reply{Kind: resp.Error, Str: unknownCommand(parts)}
 	}
+}
+
+// builds Redis's(redii) message: ERR unknown command 'FOO', with args beginning with: 'a' 'b'
+func unknownCommand(parts []string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "ERR unknown command '%s', with args beginning with: ", clean(parts[0]))
+	for _, arg := range parts[1:] {
+		if b.Len() > 256 { // a huge command shouldn't make a huge error
+			break
+		}
+		fmt.Fprintf(&b, "'%s' ", clean(arg))
+	}
+	return b.String()
+}
+
+// makes client text safe for a simple string reply: no CR/LF, at most 128 bytes.
+func clean(s string) string {
+	s = strings.NewReplacer("\r", " ", "\n", " ").Replace(s)
+	if len(s) > 128 {
+		s = s[:128]
+	}
+	return s
 }
