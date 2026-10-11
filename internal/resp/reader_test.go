@@ -15,6 +15,8 @@ func FuzzReader(f *testing.F) {
 	f.Add("*1\r\n$-1\r\n")
 	f.Add("*1\r\n$3\r\nab")    // truncated payload
 	f.Add("*1\r\n$3\r\nabcXY") // missing CRLF
+	f.Add("PING\r\n")          // inline
+	f.Add("SET a b\n")         // inline, nc style
 
 	f.Fuzz(func(t *testing.T, input string) {
 		r := NewReader(strings.NewReader(input))

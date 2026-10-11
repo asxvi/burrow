@@ -21,8 +21,16 @@ func NewReader(r io.Reader) *Reader {
 	return &Reader{br: bufio.NewReader(r)}
 }
 
-// parse RESP request. only support arrays of bulk strings for now
+// parse one request: a RESP array of bulk strings, or an inline text command.
 func (r *Reader) ReadCommand() ([]string, error) {
+	b, err := r.br.Peek(1) // look without consuming
+	if err != nil {
+		return nil, err
+	}
+	if b[0] != '*' {
+		return r.readInline()
+	}
+
 	// parse array header
 	n, err := r.readHeader('*', maxArgs)
 	if err != nil {
@@ -47,6 +55,15 @@ func (r *Reader) ReadCommand() ([]string, error) {
 		parts = append(parts, string(buf[:size]))
 	}
 	return parts, nil
+}
+
+// reads a plain text command like "SET a b\r\n", as typed into nc or telnet.
+func (r *Reader) readInline() ([]string, error) {
+	line, err := r.br.ReadSlice('\n') // errors with bufio.ErrBufferFull past 4 KB
+	if err != nil {
+		return nil, fmt.Errorf("inline command: %w", err)
+	}
+	return strings.Fields(string(line)), nil
 }
 
 // reads "<prefix><int>\r\n" and returns the int, rejecting values outside 0..limit.
