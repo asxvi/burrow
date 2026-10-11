@@ -71,6 +71,14 @@ func (srv *Server) handle(conn net.Conn) {
 	wd := resp.NewWriter(conn)
 
 	for {
+		// about to wait for input: send all queued replies in one write.
+		// while pipelined commands are still buffered, keep batching instead.
+		if rd.Buffered() == 0 {
+			if err := wd.Flush(); err != nil {
+				return
+			}
+		}
+
 		// parse RESP request
 		parts, err := rd.ReadCommand()
 		if err != nil {
@@ -87,10 +95,6 @@ func (srv *Server) handle(conn net.Conn) {
 		// get, build and send RESP response
 		reply := srv.dispatch(parts)
 		if err := wd.WriteReply(reply); err != nil {
-			return
-		}
-		// send actual response
-		if err := wd.Flush(); err != nil {
 			return
 		}
 	}

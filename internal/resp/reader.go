@@ -57,6 +57,11 @@ func (r *Reader) ReadCommand() ([]string, error) {
 	return parts, nil
 }
 
+// reports how many received bytes are waiting to be parsed.
+func (r *Reader) Buffered() int {
+	return r.br.Buffered()
+}
+
 // reads a plain text command like "SET a b\r\n", as typed into nc or telnet.
 func (r *Reader) readInline() ([]string, error) {
 	line, err := r.br.ReadSlice('\n') // errors with bufio.ErrBufferFull past 4 KB
