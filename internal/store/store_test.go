@@ -18,5 +18,17 @@ func TestConcurrentAccess(t *testing.T) {
 			s.Del(k)
 		})
 	}
-	wg.Wait()
+	wg.Wait()v
+}
+
+// all cores writing at once: measures lock contention.
+func BenchmarkSet(b *testing.B) {
+	s := New()
+	b.RunParallel(func(pb *testing.PB) {
+		i := 0
+		for pb.Next() {
+			s.Set(strconv.Itoa(i%100000), "v")
+			i++
+		}
+	})
 }

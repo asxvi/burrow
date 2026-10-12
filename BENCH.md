@@ -39,3 +39,5 @@ fix: flush only when the reader has no buffered input left (batch them). reduces
 
 - no pipeline unchanged, as expected
 - pipelined throughput up 2.5 to 2.9 times, p50 latency now below Redis (bc parallel goroutines vs one thread)
+- pprof after: `write` 91% → 39%,  ~4 times less CPU per request
+- store mutex contention now visible (about 8.5%, writers on one lock)
