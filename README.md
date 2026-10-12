@@ -21,8 +21,6 @@ Apple M1, `redis-benchmark` with 50 clients and 100k random keys. Full results i
 | GET, pipelined (`-P 16`) | 1.53M/s | 89% |
 | no pipeline | about 120k/s | about 75% |
 
-Profiling showed 91% of CPU in `write` syscalls; batching replies made pipelined throughput 2.5 times faster.
-
 ## Test
 
 ```sh
@@ -43,4 +41,3 @@ scripts/bench.sh             # compare vs Redis
 
 - [Profiling Go with pprof](https://oneuptime.com/blog/post/2026-01-07-go-pprof-profiling/view)
 - [Bitcask paper](https://riak.com/assets/bitcask-intro.pdf)
-- [](https://topic.alibabacloud.com/a/implementation-of-the-bitcask-storage-model-merge-and-hint-files_8_8_31516931.html)
