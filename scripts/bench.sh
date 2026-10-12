@@ -24,9 +24,9 @@ wait_for() {
 bench() {
 	echo "## $1"
 	echo "no pipeline:"
-	redis-benchmark -p "$2" -t set,get -n "$N" -c "$C" -q
+	redis-benchmark -p "$2" -t set,get -n "$N" -c "$C" -r 100000 -q
 	echo "pipelined (-P 16):"
-	redis-benchmark -p "$2" -t set,get -n "$N" -c "$C" -P 16 -q
+	redis-benchmark -p "$2" -t set,get -n "$N" -c "$C" -r 100000 -P 16 -q
 }
 
 for port in 6379 6380; do
