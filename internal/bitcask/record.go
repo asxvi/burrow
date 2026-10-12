@@ -21,14 +21,6 @@ type Record struct {
 	Value     string
 }
 
-// keydir value entry
-type FileEntry struct {
-	Id     int
-	Sz     int
-	Offset int
-	Tstamp uint32
-}
-
 // converts r to its on disk bytes: [crc][tstamp][flags][ksz][vsz][key][value]
 func encode(r Record) []byte {
 	buf := make([]byte, headerSize+len(r.Key)+len(r.Value))

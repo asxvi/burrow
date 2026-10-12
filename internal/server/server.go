@@ -12,6 +12,12 @@ import (
 	"sync"
 )
 
+type Engine interface {
+	Get(key string) (string, bool, error)
+	Set(key, val string) error
+	Del(keys ...string) (int, error)
+}
+
 // serves the store to TCP clients, one goroutine per connection.
 type Server struct {
 	store *store.Store

@@ -4,6 +4,7 @@ import (
 	"burrow/internal/server"
 	"burrow/internal/store"
 	"context"
+	"fmt"
 	"log"
 	"net/http"
 	_ "net/http/pprof" // registers /debug/pprof/* handlers on the default mux
