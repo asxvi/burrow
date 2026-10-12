@@ -1,9 +1,12 @@
 # benchmarks
 
 ### background
-`scripts/bench.sh`  runs `redis-benchmark -t set,get -n 1000000 -c 50 -q` with and without `-P 16`
+`scripts/bench.sh`  runs `redis-benchmark -t set,get -n 1000000 -c 50 -r 100000 -q` with and without `-P 16`
 
-Specs: Apple M1, 8 cores, 8 GB, macOS 26.7. Redis 8.10.2.
+[redis-benchmark ref](https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/)
+
+specs: Apple M1, 8 cores, 8 GB, macOS 26.7. Redis 8.10.2.
+
 ## Baseline (commit 0bc769a)
 
 | | Redis | burrow | burrow vs. Redis |
@@ -12,7 +15,6 @@ Specs: Apple M1, 8 cores, 8 GB, macOS 26.7. Redis 8.10.2.
 | GET, no pipeline | 178k/s (p50 0.151 ms) | 114k/s (p50 0.199 ms) | 64% |
 | SET, `-P 16` | 1.60M/s (p50 0.431 ms) | 604k/s (p50 0.711 ms) | 38% |
 | GET, `-P 16` | 2.09M/s (p50 0.311 ms) | 613k/s (p50 0.759 ms) | 29% |
-
 
 ### findings
 
@@ -58,8 +60,7 @@ One `sync.Mutex` over one map vs. 16 shards (each its own map + mutex, picked by
 | 8 | 156 ns/op | 75 ns/op | −52% |
 
 ### End to end with random keys
-
-`scripts/bench.sh` now spreads requesst over 100k keys. rounds alternate one lock and sharded builds
+spread request over 100k keys(`-r 100000`)
 
 | | Redis | burrow one lock | burrow sharded | change |
 | --- | --- | --- | --- | --- |

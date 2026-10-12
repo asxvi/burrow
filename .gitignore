@@ -33,3 +33,6 @@ go.work.sum
 .vscode/
 .claude/
 .DS_Store
+
+# performance and testing
+*.pprof
