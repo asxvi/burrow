@@ -38,9 +38,9 @@ func Open(dir string) (*DB, error) {
 		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
 
-	// rebuild keydir
+	// TODO rebuild keydir
 
-	return &DB{mu: sync.RWMutex{}, dir: dir, activeFile: f, offset: 0, keydir: nil}, nil
+	return &DB{mu: sync.RWMutex{}, dir: dir, activeFile: f, offset: 0, keydir: make(map[string]FileEntry)}, nil
 }
 
 // flushes and closes the data file.
@@ -52,18 +52,19 @@ func (db *DB) Close() error {
 	return nil
 }
 
-// // read every record in f from start to rebuild the keydir
-// // returns offset where next record should be written to
-// func (db *DB) replay(f *os.File) (int64, error) {
-// 	r := bufio.NewReader(f)			// read page at time
-// 	var offset int64
+// read every record in f from start to rebuild the keydir
+// returns offset where next record should be written to
+func (db *DB) replay(f *os.File) (int64, error) {
+	// r := bufio.NewReader(f)			// read page at time
+	// var offset int64
 
-// 	header := make([]byte, headerSize)
+	// header := make([]byte, headerSize)
 
-// 	for {
+	// for {
 
-// 	}
-// }
+	// }
+	return 0, nil
+}
 
 
 // merge immutable files already stored in memory. Compressesion is possible 
@@ -105,7 +106,7 @@ func (db *DB) Set(key, val string) (error) {
 	db.keydir[key] = FileEntry{
 		FileId: 0,
 		ValSz: len(val),
-		ValPos: int(db.offset),
+		ValPos: int(db.offset) + headerSize + len(key),
 		Tstamp: rec.Tstamp,
 	}
 	db.offset += int64(len(buf))
